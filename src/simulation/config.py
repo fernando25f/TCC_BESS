@@ -7,6 +7,8 @@ from src.simulation.exceptions import ConfigurationError
 
 MINUTOS_DIA = 24 * 60
 ESCOPOS_VALIDOS = frozenset({"SUBESTACAO", "TRAFO_AT", "ALIMENTADOR"})
+ESCOPOS_SOBRECARGA_VALIDOS = frozenset({"AUTO", "SUBESTACAO", "TRAFO_AT", "ALIMENTADOR"})
+MODOS_SOBRECARGA_VALIDOS = frozenset({"MT_FEEDER", "BT_DISTRIBUTION"})
 
 
 @lru_cache(maxsize=None)
@@ -75,10 +77,12 @@ class SimulationConfig:
 
     # Módulo Adicional de Sobrecarga Solar Concentrada (Estudo de BESS)
     sobrecarga_solar_ativa: bool = True
-    modo_sobrecarga: str = "MT_FEEDER"  # 'MT_FEEDER', 'BT_DISTRIBUTION', 'HYBRID'
-    fator_sobrecarga_alvo: float = 1.50  # 150% da capacidade nominal instalada no alimentador
-    alimentador_alvo: str = "5001996"    # Código (ex: "5001996") ou Nome (ex: "GOIANIA LESTE-17")
-    trafo_alvo: Optional[str] = None     # Trafo específico para BT. Se None, seleciona os maiores trafos
+    escopo_sobrecarga: str = "AUTO"      # 'AUTO' (herda escopo da simulação), 'SUBESTACAO', 'TRAFO_AT' ou 'ALIMENTADOR'
+    modo_sobrecarga: str = "MT_FEEDER"   # 'MT_FEEDER' ou 'BT_DISTRIBUTION'
+    fator_sobrecarga_alvo: float = 1.50   # 150% da capacidade nominal instalada no(s) alimentador(es)
+    alvo_sobrecarga: Optional[str] = None # TR1 (para TRAFO_AT), 5001996 (para ALIMENTADOR), ou None (usa escopo da simulação)
+    alimentador_alvo: str = "5001996"     # Código ou nome (mantido para compatibilidade retroativa)
+    trafo_alvo: Optional[str] = None      # Trafo específico para BT. Se None, seleciona os maiores trafos
 
     # Diretórios base
     diretorio_raiz: str = field(default_factory=lambda: os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -140,6 +144,14 @@ class SimulationConfig:
         if self.escopo.upper() not in ESCOPOS_VALIDOS:
             raise ConfigurationError(
                 f"Escopo '{self.escopo}' inválido. Use um de: {', '.join(sorted(ESCOPOS_VALIDOS))}."
+            )
+        if self.escopo_sobrecarga.upper() not in ESCOPOS_SOBRECARGA_VALIDOS:
+            raise ConfigurationError(
+                f"escopo_sobrecarga '{self.escopo_sobrecarga}' inválido. Use um de: {', '.join(sorted(ESCOPOS_SOBRECARGA_VALIDOS))}."
+            )
+        if self.modo_sobrecarga.upper() not in MODOS_SOBRECARGA_VALIDOS:
+            raise ConfigurationError(
+                f"modo_sobrecarga '{self.modo_sobrecarga}' inválido. Use um de: {', '.join(sorted(MODOS_SOBRECARGA_VALIDOS))}."
             )
 
         # Loadshapes diários exigem passo que divida o dia inteiro, senão o último instante não fecha em 24:00

@@ -45,7 +45,7 @@ class GeoMapRenderer:
                     bx, by = dss.Bus.X(), dss.Bus.Y()
                     if bx != 0.0 or by != 0.0:
                         coords_map[b_nome.strip().upper()] = (float(bx), float(by))
-        except (ImportError, AttributeError):
+        except Exception:
             pass
 
         # 3. PASSO 1: Varre todos os arquivos do escopo extraindo SetBusXY para o mapa de coordenadas
@@ -156,7 +156,10 @@ class GeoMapRenderer:
                     break
 
         elif escopo == "TRAFO_AT":
-            tr_alvo = str(config.alvo or "TR1").upper().replace("GOL-S-TRF-", "")
+            prefixo_sub = f"{config.sigla_subestacao}-S-TRF-".upper()
+            tr_raw = str(config.alvo or "TR1").upper().strip()
+            tr_limpo = tr_raw.replace(prefixo_sub, "").replace("GOL-S-TRF-", "")
+            tr_alvo = tr_limpo.split("-")[-1] if "-" in tr_limpo else tr_limpo
             pasta_alvo = os.path.join(config.pasta_modelo, tr_alvo)
             if os.path.isdir(pasta_alvo):
                 for f in os.listdir(pasta_alvo):

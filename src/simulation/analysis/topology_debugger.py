@@ -50,7 +50,8 @@ class TopologyDebugger:
             pai=pai,
             elem_pai=elem_pai,
             filhos=filhos,
-            cargas_por_barra=cargas_por_barra
+            cargas_por_barra=cargas_por_barra,
+            limite_subtensao_pu=config.limite_subtensao_pu
         )
 
         if df_raizes.empty:
@@ -200,7 +201,8 @@ class TopologyDebugger:
         pai: Dict[str, Optional[str]],
         elem_pai: Dict[str, Tuple[str, str]],
         filhos: Dict[str, List[str]],
-        cargas_por_barra: Dict[str, int]
+        cargas_por_barra: Dict[str, int],
+        limite_subtensao_pu: float = 0.93
     ) -> pd.DataFrame:
         """
         Identifica barras que violaram o limite de subtensão mas cujo nó montante (pai)
@@ -221,8 +223,8 @@ class TopologyDebugger:
 
             v_pai = dict_vmin.get(p_nome, 1.0)
 
-            # Barra raiz: o nó pai estava em conformidade (ou é fonte/slack com v >= 0.93)
-            if v_pai >= 0.93:
+            # Barra raiz: o nó pai estava em conformidade (ou é fonte/slack com v >= limite_subtensao_pu)
+            if v_pai >= limite_subtensao_pu:
                 # Normaliza referência caso o nó montante apresente anomalia de base de tensão (> 2.0 pu)
                 v_pai_ref = 1.0 if v_pai > 2.0 else v_pai
                 delta_v = round(v_pai_ref - v_min, 4)

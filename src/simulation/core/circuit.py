@@ -38,9 +38,10 @@ class CircuitManager:
                 self.todos_trafos_subestacao_info = dados.get("trafos_subestacao", {})
 
                 # Normaliza pasta_tr para compatibilidade com json legado
+                prefixo_sub = f"{self.config.sigla_subestacao}-S-TRF-".upper()
                 for cod, info in self.todos_ctmt_info.items():
                     if "pasta_tr" not in info and "trafo" in info:
-                        tr_str = str(info["trafo"]).replace("GOL-S-TRF-", "")
+                        tr_str = str(info["trafo"]).upper().replace(prefixo_sub, "").replace("GOL-S-TRF-", "")
                         info["pasta_tr"] = tr_str.split("-")[-1]
         else:
             sigla = self.config.sigla_subestacao
@@ -158,7 +159,7 @@ class CircuitManager:
             tr_info = self.trafos_subestacao_info[tr_nome]
             barra_pri = tr_info.get("barra_primaria", self.config.barra_slack)
             tr_short = self._campo_obrigatorio(tr_info, "identificador", tr_nome)
-            dss.Command(f"new circuit.Trafo_{tr_short} basekv={self.config.kv_slack} bus1={barra_pri} pu={self.config.pu_slack} phases=3 MVAsc3=8000 MVAsc1=7000 X1R1=12 X0R0=12")
+            dss.Command(f"new circuit.Trafo_{tr_short} basekv={self.config.kv_slack} bus1={barra_pri} pu={self.config.pu_slack} phases=3 X1R1=12 X0R0=12")
 
             self._redirect_obrigatorio(self._caminho_trafo(tr_nome, tr_info), f"Transformador {tr_nome}")
             for cod_id, ctmt_info in self.dict_ctmt_info.items():

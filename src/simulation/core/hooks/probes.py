@@ -29,8 +29,6 @@ class SubstationProbe(SimulationProbe):
         if not self.circuit: return
         p_se_kw = -dss.Circuit.TotalPower()[0]
         self.curva_subestacao_kw.append(p_se_kw)
-        if passo % 24 == 0:
-            print(f"DEBUG PROBE: hora={hora_str}, p_se_kw={p_se_kw}")
 
         for tr in self.circuit.trafos_subestacao:
             dss.Circuit.SetActiveElement(f"transformer.{tr}")
@@ -109,10 +107,12 @@ class FeederProbe(SimulationProbe):
             dss.Circuit.SetActiveBus(barra_ctmt)
             pu_nodes_dj = dss.Bus.puVmagAngle()
             v_pus_dj = [pu_nodes_dj[2 * k] for k in range(len(dss.Bus.Nodes()))] if pu_nodes_dj else [1.0]
+            v_med_dj = (sum(v_pus_dj) / len(v_pus_dj)) if v_pus_dj else 1.0
 
             stats = self.dados_ctmt[cod_id]
             stats.energia_kwh += p_dj_kw * 0.25
             stats.curva_p_kw.append(p_dj_kw)
+            stats.curva_v_pu.append(v_med_dj)
             
             if min(v_pus_dj) < stats.v_min_pu: stats.v_min_pu = min(v_pus_dj)
             if max(v_pus_dj) > stats.v_max_pu: stats.v_max_pu = max(v_pus_dj)

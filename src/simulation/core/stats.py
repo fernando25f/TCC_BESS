@@ -13,3 +13,4 @@ class ElementStats:
     v_max_pu: float = 0.0
     energia_kwh: float = 0.0
     curva_p_kw: List[float] = field(default_factory=list)
+    curva_v_pu: List[float] = field(default_factory=list)

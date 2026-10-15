@@ -24,13 +24,14 @@ def main():
     # - "TRAFO_AT"   : Simula 1 transformador AT isolado (ex: alvo="TR1", "TR2", "TR3", "TR4")
     # - "ALIMENTADOR": Simula 1 alimentador isolado (ex: alvo="5001996")
     config = SimulationConfig(
-        escopo = "TRAFO_AT",
-        alvo = "TR2",
+        escopo = "ALIMENTADOR",
+        alvo = "",
         controle_tap_ativo = False,
         sobrecarga_solar_ativa = True,
-        bess_ativo = True,
+        bess_ativo = False,
+        escopo_sobrecarga="AUTO",
         bess_posicionamento = "BASE_ALIMENTADOR", # "BASE_ALIMENTADOR" ou "TRAFOS_SOBRECARREGADOS"
-        modo_sobrecarga = "MT_FEEDER",
+        modo_sobrecarga = "BT_DISTRIBUTION",
         alimentador_alvo = "5001996",
         fator_sobrecarga_alvo = 1.5
     )
@@ -82,8 +83,8 @@ def main():
 
     Plotter.plot_subestacao(resultados, config)
     Plotter.plot_trafos_at(resultados, circuit, config)
+    Plotter.plot_tensao_ctmt(resultados, circuit, config)
     if config.sobrecarga_solar_ativa:
-        Plotter.plot_estresse_alimentador(resultados, circuit, config)
         Plotter.plot_trafos_distribuicao_sobrecarga(resultados, circuit, config)
     GeoMapRenderer.renderizar_mapa(config)
 

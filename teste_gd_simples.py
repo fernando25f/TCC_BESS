@@ -86,10 +86,10 @@ def main():
             pct_charge = min(pct_charge, 100.0)
             dss.Command(f"edit Storage.BESS1 state=CHARGING %Charge={pct_charge}")
             
-        elif soc_atual > 10.0 and (p_previsao > LIMITE_PICO_CARGA or h >= 18.5):
+        elif soc_atual > 10.0 and (p_previsao > LIMITE_PICO_CARGA or h >= 18):
             # Tem pico de carga OU já está de noite (h >= 17) -> Descarrega proativamente!
             # Tenta suprir toda a demanda local (p_previsao - 0) para esvaziar a bateria para o dia seguinte
-            alvo_rede = LIMITE_PICO_CARGA if h < 18.5 else 0 
+            alvo_rede = LIMITE_PICO_CARGA if h < 18 else 0 
             
             excesso_kw = p_previsao - alvo_rede
             if excesso_kw > 0:

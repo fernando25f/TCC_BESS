@@ -69,18 +69,25 @@ class ReportExporter:
             return
 
         info_sb = res_gd.info_sobrecarga or {}
-        cod_alvo = info_sb.get('cod_alimentador')
-        if not cod_alvo:
-            cod_alvo, _ = circuit.resolver_alimentador(config.alimentador_alvo)
+        alvos_ctmt = info_sb.get('alimentadores') or []
+        if not alvos_ctmt:
+            cod_alvo = info_sb.get('cod_alimentador')
+            if not cod_alvo:
+                cod_alvo, _ = circuit.resolver_alimentador(config.alimentador_alvo)
+            alvos_ctmt = [cod_alvo]
 
-        info_ctmt = circuit.dict_ctmt_info.get(cod_alvo, {})
-        nome_alvo = info_ctmt.get('nome', f'CTMT_{cod_alvo}')
+        linhas_bess = []
+        for cod_alvo in alvos_ctmt:
+            info_ctmt = circuit.dict_ctmt_info.get(cod_alvo, {})
+            nome_alvo = info_ctmt.get('nome', f'CTMT_{cod_alvo}')
 
-        curva_padrao = res_padrao.dados_ctmt.get(cod_alvo).curva_p_kw if res_padrao.dados_ctmt.get(cod_alvo) else []
-        curva_gd = res_gd.dados_ctmt.get(cod_alvo).curva_p_kw if res_gd.dados_ctmt.get(cod_alvo) else []
-        if curva_gd:
+            curva_padrao = res_padrao.dados_ctmt.get(cod_alvo).curva_p_kw if res_padrao.dados_ctmt.get(cod_alvo) else []
+            curva_gd = res_gd.dados_ctmt.get(cod_alvo).curva_p_kw if res_gd.dados_ctmt.get(cod_alvo) else []
+            if not curva_gd:
+                continue
+
             p_rev_max_kw = max(0.0, -min(curva_gd)) if curva_gd else 0.0
-            e_rev_kwh = sum(-p * 0.25 for p in curva_gd if p < 0)
+            e_rev_kwh = sum(-p * config.passo_horas for p in curva_gd if p < 0)
 
             p_rev_max_mw = p_rev_max_kw / 1000.0
             e_rev_mwh = e_rev_kwh / 1000.0
@@ -92,11 +99,21 @@ class ReportExporter:
             e_bess_mwh = e_rev_mwh
             duracao_h = (e_bess_mwh / p_bess_mw) if p_bess_mw > 0 else 0.0
 
-            df_bess = pd.DataFrame([{
+            plantas_ctmt = [
+                p for p in info_sb.get('plantas_injetadas', [])
+                if p.get('alimentador') == cod_alvo
+            ]
+            pot_extra_ctmt_mw = (
+                sum(p['kw'] for p in plantas_ctmt) / 1000.0
+                if plantas_ctmt
+                else round(info_sb.get('potencia_total_extra_kw', 0.0) / 1000.0, 2)
+            )
+
+            linhas_bess.append({
                 'Alimentador_Alvo': cod_alvo,
                 'Nome_Alimentador': nome_alvo,
                 'Modo_Sobrecarga': info_sb.get('modo', config.modo_sobrecarga),
-                'Potencia_Solar_Extra_Instalada_MW': round(info_sb.get('potencia_total_extra_kw', 0.0) / 1000.0, 2),
+                'Potencia_Solar_Extra_Instalada_MW': round(pot_extra_ctmt_mw, 2),
                 'Pico_Demanda_Padrao_MW': round(p_max_padrao_mw, 2),
                 'Pico_Demanda_Com_GD_MW': round(p_max_gd_mw, 2),
                 'Pico_Fluxo_Reverso_Disjuntor_MW': round(p_rev_max_mw, 2),
@@ -104,11 +121,13 @@ class ReportExporter:
                 'BESS_Potencia_Inversor_PCS_MW': round(p_bess_mw, 2),
                 'BESS_Capacidade_Armazenamento_MWh': round(e_bess_mwh, 2),
                 'BESS_Autonomia_Nominal_h': round(duracao_h, 2)
-            }])
+            })
 
+        if linhas_bess:
+            df_bess = pd.DataFrame(linhas_bess)
             arq_bess = config.obter_caminho_saida(config.pasta_log_relatorios, "dimensionamento_bess_estresse", "csv")
             df_bess.to_csv(arq_bess, index=False, sep=';', encoding='utf-8')
-            print(f"  [OK] Relatório de Dimensionamento BESS salvo: {config.relpath(arq_bess)}")
+            print(f"  [OK] Relatório de Dimensionamento BESS salvo: {config.relpath(arq_bess)} ({len(linhas_bess)} alimentadores)")
 
         # Relatório de BESS para Transformadores de Distribuição (quando houver trafos monitorados na BT)
         if res_gd.curvas_trafos_bt:

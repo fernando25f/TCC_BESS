@@ -8,10 +8,12 @@ from typing import Dict, Any
 from src.simulation.config import SimulationConfig
 from src.simulation.core.engine import ScenarioResult
 from src.simulation.core.circuit import CircuitManager
+from src.simulation.core.stats import ElementStats
 from src.simulation.visualization.plots import Plotter
 from src.simulation.visualization.geo_map import GeoMapRenderer
 from src.simulation.analysis.exporter import ReportExporter
 from src.simulation.analysis.metrics import MetricsAnalyzer
+from src.simulation.analysis.topology_debugger import TopologyDebugger
 
 class TestVisualizationAndReports(unittest.TestCase):
     """Bateria de testes unitários para os módulos de visualização gráfica e exportação de relatórios."""
@@ -24,6 +26,7 @@ class TestVisualizationAndReports(unittest.TestCase):
             passos_simulacao=96,
             passo_minutos=15
         )
+        self.config.criar_pastas_saida()
 
         # Mock de CircuitManager com dados mínimos de trafos e alimentadores
         self.circuit = CircuitManager.__new__(CircuitManager)
@@ -71,12 +74,12 @@ class TestVisualizationAndReports(unittest.TestCase):
             perfil_p_trafos_at={"GOL-S-TRF-TR1": curva_tr1_p_padrao, "GOL-S-TRF-TR2": curva_tr2_p_padrao},
             perfil_v_trafos_at={"GOL-S-TRF-TR1": curva_tr1_v, "GOL-S-TRF-TR2": curva_tr2_v},
             dados_trafos_at={
-                "GOL-S-TRF-TR1": {"p_max_kw": 14750.0, "s_max_kva": 15500.0, "hora_pico": "20:00", "fp_pico": 0.95, "v_min_pu": 0.98, "v_max_pu": 1.02, "energia_kwh": 250000.0},
-                "GOL-S-TRF-TR2": {"p_max_kw": 14750.0, "s_max_kva": 15500.0, "hora_pico": "20:00", "fp_pico": 0.95, "v_min_pu": 0.98, "v_max_pu": 1.02, "energia_kwh": 250000.0}
+                "GOL-S-TRF-TR1": ElementStats(p_max_kw=14750.0, s_max_kva=15500.0, hora_pico="20:00", fp_pico=0.95, v_min_pu=0.98, v_max_pu=1.02, energia_kwh=250000.0),
+                "GOL-S-TRF-TR2": ElementStats(p_max_kw=14750.0, s_max_kva=15500.0, hora_pico="20:00", fp_pico=0.95, v_min_pu=0.98, v_max_pu=1.02, energia_kwh=250000.0)
             },
             dados_ctmt={
-                "5001996": {"curva_p_kw": curva_ctmt_padrao, "p_max_kw": 2500.0, "s_max_kva": 2600.0, "hora_pico": "20:00", "fp_pico": 0.95, "v_min_pu": 0.95, "v_max_pu": 1.02, "energia_kwh": 60000.0},
-                "5001997": {"curva_p_kw": curva_ctmt_padrao, "p_max_kw": 2500.0, "s_max_kva": 2600.0, "hora_pico": "20:00", "fp_pico": 0.95, "v_min_pu": 0.95, "v_max_pu": 1.02, "energia_kwh": 60000.0}
+                "5001996": ElementStats(curva_p_kw=curva_ctmt_padrao, curva_v_pu=[1.0]*96, p_max_kw=2500.0, s_max_kva=2600.0, hora_pico="20:00", fp_pico=0.95, v_min_pu=0.95, v_max_pu=1.02, energia_kwh=60000.0),
+                "5001997": ElementStats(curva_p_kw=curva_ctmt_padrao, curva_v_pu=[1.0]*96, p_max_kw=2500.0, s_max_kva=2600.0, hora_pico="20:00", fp_pico=0.95, v_min_pu=0.95, v_max_pu=1.02, energia_kwh=60000.0)
             },
             p_max_se_kw=29500.0,
             hora_pico_se="20:00",
@@ -103,12 +106,12 @@ class TestVisualizationAndReports(unittest.TestCase):
             perfil_p_trafos_at={"GOL-S-TRF-TR1": curva_tr1_p_gd, "GOL-S-TRF-TR2": curva_tr2_p_gd},
             perfil_v_trafos_at={"GOL-S-TRF-TR1": curva_tr1_v, "GOL-S-TRF-TR2": curva_tr2_v},
             dados_trafos_at={
-                "GOL-S-TRF-TR1": {"p_max_kw": 12000.0, "s_max_kva": 12500.0, "hora_pico": "19:30", "fp_pico": 0.96, "v_min_pu": 0.99, "v_max_pu": 1.03, "energia_kwh": 200000.0},
-                "GOL-S-TRF-TR2": {"p_max_kw": 11000.0, "s_max_kva": 11500.0, "hora_pico": "19:30", "fp_pico": 0.96, "v_min_pu": 0.99, "v_max_pu": 1.03, "energia_kwh": 190000.0}
+                "GOL-S-TRF-TR1": ElementStats(p_max_kw=12000.0, s_max_kva=12500.0, hora_pico="19:30", fp_pico=0.96, v_min_pu=0.99, v_max_pu=1.03, energia_kwh=200000.0),
+                "GOL-S-TRF-TR2": ElementStats(p_max_kw=11000.0, s_max_kva=11500.0, hora_pico="19:30", fp_pico=0.96, v_min_pu=0.99, v_max_pu=1.03, energia_kwh=190000.0)
             },
             dados_ctmt={
-                "5001996": {"curva_p_kw": curva_ctmt_gd, "p_max_kw": 2500.0, "s_max_kva": 2600.0, "hora_pico": "19:30", "fp_pico": 0.95, "v_min_pu": 0.96, "v_max_pu": 1.05, "energia_kwh": 40000.0},
-                "5001997": {"curva_p_kw": curva_ctmt_padrao, "p_max_kw": 2500.0, "s_max_kva": 2600.0, "hora_pico": "19:30", "fp_pico": 0.95, "v_min_pu": 0.96, "v_max_pu": 1.05, "energia_kwh": 55000.0}
+                "5001996": ElementStats(curva_p_kw=curva_ctmt_gd, curva_v_pu=[1.02]*96, p_max_kw=2500.0, s_max_kva=2600.0, hora_pico="19:30", fp_pico=0.95, v_min_pu=0.96, v_max_pu=1.05, energia_kwh=40000.0),
+                "5001997": ElementStats(curva_p_kw=curva_ctmt_padrao, curva_v_pu=[1.0]*96, p_max_kw=2500.0, s_max_kva=2600.0, hora_pico="19:30", fp_pico=0.95, v_min_pu=0.96, v_max_pu=1.05, energia_kwh=55000.0)
             },
             p_max_se_kw=23000.0,
             hora_pico_se="19:30",
@@ -156,6 +159,19 @@ class TestVisualizationAndReports(unittest.TestCase):
         self.assertTrue(os.path.exists(arq_mw), "Gráfico MW dos trafos AT não foi gerado.")
         self.assertTrue(os.path.exists(arq_v), "Gráfico V dos trafos AT não foi gerado.")
 
+    def test_plot_trafos_at_trafo_unico(self) -> None:
+        """Garante que para trafo único omite carregamento_trafos_24h e gera tensao_trafo_{TRX}_24h."""
+        self.circuit.trafos_subestacao = ["GOL-S-TRF-TR2"]
+        Plotter.plot_trafos_at(self.resultados, self.circuit, self.config)
+
+        arq_mw = os.path.join(self.config.pasta_graf_subestacao, "carregamento_trafos_24h.svg")
+        arq_v_unico = os.path.join(self.config.pasta_graf_subestacao, "tensao_trafo_TR2_24h.svg")
+        arq_v_global = os.path.join(self.config.pasta_graf_subestacao, "tensao_trafos_24h.svg")
+
+        self.assertFalse(os.path.exists(arq_mw), "Gráfico redundante carregamento_trafos_24h não deveria ser gerado para trafo único.")
+        self.assertTrue(os.path.exists(arq_v_unico), "Gráfico isolado de tensão do trafo único não foi gerado.")
+        self.assertFalse(os.path.exists(arq_v_global), "Gráfico genérico tensao_trafos_24h não deveria ser gerado para trafo único.")
+
     def test_plot_trafos_at_cenario_unico(self) -> None:
         """Garante que plot_trafos_at funciona com apenas um cenário presente no dicionário."""
         apenas_padrao = {'padrao': self.res_padrao}
@@ -169,11 +185,20 @@ class TestVisualizationAndReports(unittest.TestCase):
         self.circuit.trafos_subestacao = []
         Plotter.plot_trafos_at(self.resultados, self.circuit, self.config)
 
-    def test_plot_estresse_alimentador(self) -> None:
-        """Valida gráfico de fluxo reverso e janelas de carga/descarga do BESS."""
-        Plotter.plot_estresse_alimentador(self.resultados, self.circuit, self.config)
-        arq_estresse = os.path.join(self.config.pasta_graf_subestacao, "perfil_estresse_alimentador_24h.svg")
-        self.assertTrue(os.path.exists(arq_estresse), "Gráfico de estresse do alimentador não foi gerado.")
+    def test_plot_tensao_ctmt(self) -> None:
+        """Valida geração do gráfico de tensão 24h do CTMT para escopo ALIMENTADOR e omissão em escopos superiores."""
+        arq_v_ctmt = os.path.join(self.config.pasta_graf_subestacao, "tensao_ctmt_5001996_24h.svg")
+
+        # Em TRAFO_AT deve omitir a geração
+        self.config.escopo = "TRAFO_AT"
+        Plotter.plot_tensao_ctmt(self.resultados, self.circuit, self.config)
+        self.assertFalse(os.path.exists(arq_v_ctmt), "Gráfico de tensão do CTMT não deve ser gerado para escopo TRAFO_AT.")
+
+        # Em ALIMENTADOR deve gerar normalmente
+        self.config.escopo = "ALIMENTADOR"
+        self.config.alimentador_alvo = "5001996"
+        Plotter.plot_tensao_ctmt(self.resultados, self.circuit, self.config)
+        self.assertTrue(os.path.exists(arq_v_ctmt), "Gráfico tensao_ctmt_5001996_24h.svg não foi gerado.")
 
     def test_plot_trafos_distribuicao_sobrecarga(self) -> None:
         """Valida gráfico de potência e tensão de trafos de distribuição BT."""
@@ -189,7 +214,7 @@ class TestVisualizationAndReports(unittest.TestCase):
             perfil_p_trafos_at={"GOL-S-TRF-TR1": [50.0] * 50},
             perfil_v_trafos_at={"GOL-S-TRF-TR1": [1.0] * 50},
             dados_trafos_at={},
-            dados_ctmt={"5001996": {"curva_p_kw": [20.0] * 50}},
+            dados_ctmt={"5001996": ElementStats(curva_p_kw=[20.0] * 50)},
             p_max_se_kw=100.0,
             hora_pico_se="12:00",
             energia_total_se_mwh=1.0,
@@ -261,6 +286,83 @@ class TestVisualizationAndReports(unittest.TestCase):
 
         mapa_png = os.path.join(self.config.pasta_graf_mapa_rede, "mapa_rede_trafo_at_tr1.png")
         self.assertTrue(os.path.exists(mapa_png), "Arquivo PNG do mapa geográfico não foi gerado.")
+
+    def test_plot_trafos_at_capacidades_dinamicas(self) -> None:
+        """Garante que plot_trafos_at renderiza linhas de capacidade nominal baseadas nos metadados reais."""
+        self.circuit.trafos_subestacao_info["GOL-S-TRF-TR1"]["pot_nom_mva"] = 35.0
+        self.circuit.trafos_subestacao_info["GOL-S-TRF-TR2"]["pot_nom_mva"] = 60.0
+        Plotter.plot_trafos_at(self.resultados, self.circuit, self.config)
+
+        arq_mw = os.path.join(self.config.pasta_graf_subestacao, "carregamento_trafos_24h.svg")
+        self.assertTrue(os.path.exists(arq_mw))
+        with open(arq_mw, "r", encoding="utf-8") as f:
+            conteudo = f.read()
+        self.assertIn("35 MVA", conteudo)
+        self.assertIn("60 MVA", conteudo)
+
+    def test_geomap_renderer_com_sigla_customizada(self) -> None:
+        """Garante que GeoMapRenderer resolve alvos com prefixos de siglas customizadas."""
+        pasta_tr = os.path.join(self.config.pasta_modelo, "TR2")
+        os.makedirs(pasta_tr, exist_ok=True)
+        arq_dss = os.path.join(pasta_tr, "CTMT_5001997.dss")
+        with open(arq_dss, "w", encoding="utf-8") as f:
+            f.write("new line.L1 phases=3 bus1=B1.1.2.3 bus2=B2.1.2.3 r1=0.1 x1=0.2 length=1.0\n")
+            f.write("SetBusXY Bus=B1 X=-49.25 Y=-16.68\n")
+            f.write("SetBusXY Bus=B2 X=-49.24 Y=-16.67\n")
+
+        self.config.sigla_subestacao = "BSA"
+        self.config.alvo = "BSA-S-TRF-TR2"
+        self.config.escopo = "TRAFO_AT"
+        GeoMapRenderer.renderizar_mapa(self.config)
+
+        mapa_png = os.path.join(self.config.pasta_graf_mapa_rede, "mapa_rede_trafo_at_bsa-s-trf-tr2.png")
+        self.assertTrue(os.path.exists(mapa_png), "Arquivo PNG do mapa com sigla customizada não foi gerado.")
+
+    def test_topology_debugger_limite_subtensao_dinamico(self) -> None:
+        """Garante que o limite de conformidade do nó pai no TopologyDebugger respeita o parâmetro limite_subtensao_pu."""
+        df_barras = pd.DataFrame([
+            {
+                'barra': 'b_filho',
+                'v_min_pu': 0.88,
+                'hora_v_min': '19:00',
+                'subtensao': True
+            }
+        ])
+        dict_vmin = {'b_pai': 0.92, 'b_filho': 0.88}
+        dict_hora = {'b_pai': '19:00', 'b_filho': '19:00'}
+        dict_sub = {'b_pai': False, 'b_filho': True}
+        pai = {'b_filho': 'b_pai', 'b_pai': None}
+        elem_pai = {'b_filho': ('Line.L1', 'LINHA')}
+        filhos = {'b_pai': ['b_filho'], 'b_filho': []}
+        cargas = {'b_pai': 0, 'b_filho': 2}
+
+        # Com limite_subtensao_pu = 0.90, v_pai (0.92) >= 0.90 -> b_filho é classificado como raiz
+        df_raizes_90 = TopologyDebugger._identificar_raizes_subtensao(
+            df_barras=df_barras,
+            dict_vmin=dict_vmin,
+            dict_hora=dict_hora,
+            dict_sub=dict_sub,
+            pai=pai,
+            elem_pai=elem_pai,
+            filhos=filhos,
+            cargas_por_barra=cargas,
+            limite_subtensao_pu=0.90
+        )
+        self.assertEqual(len(df_raizes_90), 1)
+
+        # Com limite_subtensao_pu = 0.95, v_pai (0.92) < 0.95 -> nó pai não está conforme, b_filho não é raiz
+        df_raizes_95 = TopologyDebugger._identificar_raizes_subtensao(
+            df_barras=df_barras,
+            dict_vmin=dict_vmin,
+            dict_hora=dict_hora,
+            dict_sub=dict_sub,
+            pai=pai,
+            elem_pai=elem_pai,
+            filhos=filhos,
+            cargas_por_barra=cargas,
+            limite_subtensao_pu=0.95
+        )
+        self.assertEqual(len(df_raizes_95), 0)
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,11 @@
+import os
+import tempfile
 import unittest
 from src.simulation.config import SimulationConfig
+from src.simulation.core.engine import ScenarioResult
+from src.simulation.exceptions import ConfigurationError
+from src.simulation.visualization.plots import Plotter
+
 
 class TestSimulationConfig(unittest.TestCase):
 
@@ -8,8 +14,17 @@ class TestSimulationConfig(unittest.TestCase):
         self.assertEqual(config.passos_simulacao, 96)
         self.assertEqual(config.passo_minutos, 15)
         self.assertIsInstance(config.controle_tap_ativo, bool)
+        self.assertTrue(config.gd_ativa)
         self.assertEqual(config.fator_sobrecarga_alvo, 1.50)
         self.assertEqual(config.alimentador_alvo, "5001996")
+
+    def test_gd_desativada_meta_e_validacao_bess(self):
+        config = SimulationConfig(gd_ativa=False, bess_ativo=False, fator_demanda=0.08)
+        self.assertFalse(config.gd_ativa)
+        self.assertEqual(config.meta_simulacao, "FD = 8% | Sem GD")
+
+        with self.assertRaises(ConfigurationError):
+            SimulationConfig(gd_ativa=False, bess_ativo=True)
 
     def test_cronograma_tap(self):
         config = SimulationConfig(controle_tap_ativo=True)
@@ -54,6 +69,32 @@ class TestSimulationConfig(unittest.TestCase):
         config_feeder = SimulationConfig(escopo="ALIMENTADOR", alvo="5001996")
         self.assertEqual(config_feeder.escopo, "ALIMENTADOR")
         self.assertEqual(config_feeder.alvo, "5001996")
+
+    def test_plot_sensibilidade_fd_sintetico(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            config = SimulationConfig(gd_ativa=False, passos_simulacao=4, passo_minutos=360)
+            config.pasta_graf_subestacao = tmpdir
+
+            res_8 = ScenarioResult(
+                nome_cenario="FD = 8%",
+                curva_subestacao_kw=[40000.0, 50000.0, 60000.0, 45000.0],
+                perfil_p_trafos_at={},
+                perfil_v_trafos_at={},
+                dados_trafos_at={},
+                dados_ctmt={},
+                p_max_se_kw=60000.0,
+                hora_pico_se="18:00",
+                energia_total_se_mwh=1170.0,
+                trafos_sobrecarregados=set(),
+                registros_sobrecarga=[],
+                convergiu_todas=True,
+                passos_divergentes=[],
+                tempo_segundos=1.0,
+            )
+            caminho = Plotter.plot_sensibilidade_fd({"FD = 8%": res_8}, config)
+            self.assertIsNotNone(caminho)
+            self.assertTrue(os.path.exists(caminho))
+
 
 if __name__ == "__main__":
     unittest.main()

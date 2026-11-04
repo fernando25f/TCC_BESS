@@ -125,6 +125,7 @@ class CircuitManager:
 
     def carregar_circuito_base(self) -> None:
         """Inicializa o circuito no OpenDSS adaptando a fonte e arquivos conforme o escopo selecionado."""
+        dss.Basic.ClearAll()
         dss.Command("clear")
 
         # Verifica se o modelo na pasta possui a estrutura hierárquica por pastas de TR

@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import Dict, Optional
 import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
 import numpy as np
 from src.simulation.core.engine import ScenarioResult
 from src.simulation.core.circuit import CircuitManager
@@ -8,6 +9,13 @@ from src.simulation.config import SimulationConfig
 
 class Plotter:
     """Gera e salva gráficos operacionais em formato vetorial SVG."""
+
+    @staticmethod
+    def _escurecer_cor(hex_cor: str, fator: float = 0.55) -> str:
+        """Escurece uma cor hexadecimal multiplicando seus componentes RGB pelo fator."""
+        rgb = mcolors.to_rgb(hex_cor)
+        dark_rgb = tuple(max(0.0, min(1.0, c * fator)) for c in rgb)
+        return mcolors.to_hex(dark_rgb)
 
     CORES = {
         'padrao': '#444444',  # Grafite escuro (#444)
@@ -81,6 +89,7 @@ class Plotter:
 
         paleta_cores = ['#e74c3c', '#0284c7', '#16a34a', '#9b59b6', '#e67e22', '#1abc9c']
         cores_tr = {tr: paleta_cores[i % len(paleta_cores)] for i, tr in enumerate(circuit.trafos_subestacao)}
+        cores_bess_tr = {tr: cls._escurecer_cor(cores_tr[tr], 0.55) for tr in circuit.trafos_subestacao}
 
         subtitulo = "Comparativo Cenários"
 
@@ -97,6 +106,7 @@ class Plotter:
             for tr in circuit.trafos_subestacao:
                 tr_short = tr.split('-')[-1] if '-' in tr else tr
                 cor = cores_tr.get(tr, '#333333')
+                cor_bess = cores_bess_tr.get(tr, '#0c5a29')
 
                 if res_padrao and tr in res_padrao.perfil_p_trafos_at:
                     curva_p_padrao = [p / 1000.0 for p in res_padrao.perfil_p_trafos_at[tr]]
@@ -120,7 +130,7 @@ class Plotter:
                     t_eixo = config.vetor_tempo_horas[:n_pts]
                     lbl_bess = f"{tr_short} (Com BESS)"
                     plt.plot(t_eixo, curva_p_bess[:n_pts], label=lbl_bess,
-                             color='#16a34a', linestyle='-', linewidth=2.5)
+                             color=cor_bess, linestyle='-', linewidth=2.5)
 
             capacidades_mva = set()
             for tr in circuit.trafos_subestacao:
@@ -144,7 +154,7 @@ class Plotter:
             plt.ylabel("Potência Ativa (MW)", fontsize=10)
             plt.xticks(range(1, 25))
             plt.grid(True, linestyle=':', alpha=0.6)
-            plt.legend(loc='upper left', fontsize=8.5, ncol=2, framealpha=0.92)
+            plt.legend(loc='lower left', fontsize=8.5, ncol=2, framealpha=0.92)
             plt.tight_layout()
 
             out_mw = config.obter_caminho_saida(config.pasta_graf_subestacao, "carregamento_trafos_24h", "svg")
@@ -158,6 +168,7 @@ class Plotter:
         for tr in circuit.trafos_subestacao:
             tr_short = tr.split('-')[-1] if '-' in tr else tr
             cor = cores_tr.get(tr, '#333333')
+            cor_bess = cores_bess_tr.get(tr, '#0c5a29')
 
             if res_padrao and tr in res_padrao.perfil_v_trafos_at:
                 curva_v_padrao = res_padrao.perfil_v_trafos_at[tr]
@@ -181,7 +192,7 @@ class Plotter:
                 t_eixo_v = config.vetor_tempo_horas[:n_pts_v]
                 lbl_bess = f"{tr_short} (Com BESS)"
                 plt.plot(t_eixo_v, curva_v_bess[:n_pts_v], label=lbl_bess,
-                         color='#16a34a', linestyle='-', linewidth=2.5)
+                         color=cor_bess, linestyle='-', linewidth=2.5)
 
         plt.axhline(y=config.limite_sobretensao_pu, color='#e74c3c', linestyle='--', linewidth=1.2, label=f'Limite Superior Adequado ({config.limite_sobretensao_pu} pu)')
         plt.axhline(y=1.00, color='#7f8c8d', linestyle=':', linewidth=0.8, label='Tensão Nominal Base (1.00 pu)')
@@ -359,3 +370,65 @@ class Plotter:
             plt.close()
             print(f"  [OK] Gráfico Estresse Trafo BT {t_nome} salvo: {config.relpath(out_svg)}")
 
+
+    @classmethod
+    def plot_sensibilidade_fd(
+        cls,
+        resultados_fd: Dict[str, ScenarioResult],
+        config: SimulationConfig,
+    ) -> Optional[str]:
+        """Gera gráfico comparativo 24h de potência ativa (MW) para múltiplos fatores de demanda."""
+        if not resultados_fd:
+            return None
+
+        paleta_fd = ['#0284c7', '#16a34a', '#eab308', '#f97316', '#dc2626', '#7c3aed']
+        plt.figure(figsize=(11.5, 6.0))
+
+        for idx, (rotulo_fd, res) in enumerate(resultados_fd.items()):
+            curva_mw = [p / 1000.0 for p in res.curva_subestacao_kw]
+            n_pts = min(len(curva_mw), len(config.vetor_tempo_horas))
+            if n_pts == 0:
+                continue
+            t_eixo = config.vetor_tempo_horas[:n_pts]
+            pico_mw = res.p_max_se_kw / 1000.0
+            cor = paleta_fd[idx % len(paleta_fd)]
+            legenda = f"{rotulo_fd} - Pico: {pico_mw:.2f} MWh"
+            plt.plot(
+                t_eixo,
+                curva_mw[:n_pts],
+                color=cor,
+                linewidth=2.2,
+                linestyle='-',
+                label=legenda,
+            )
+
+        escopo = config.escopo.upper()
+        if escopo == "ALIMENTADOR":
+            alvo_id = config.alvo or config.alimentador_alvo
+            titulo = f"Sensibilidade de Fator de Demanda (24h) — Alimentador {alvo_id}\nCenário Padrão (Sem GD)"
+            ylabel = "Potência Ativa no Disjuntor MT (MW)"
+            nome_arq = f"sensibilidade_fd_ctmt_{alvo_id}_24h"
+        elif escopo == "TRAFO_AT":
+            alvo_tr = config.alvo or "TR"
+            titulo = f"Sensibilidade de Fator de Demanda (24h) — Transformador AT {alvo_tr}\nCenário Padrão (Sem GD)"
+            ylabel = "Potência Ativa Total no Trafo AT (MW)"
+            nome_arq = f"sensibilidade_fd_trafo_{alvo_tr.lower()}_24h"
+        else:
+            titulo = f"Sensibilidade de Fator de Demanda (24h) — Subestação {config.nome_subestacao}\nCenário Padrão (Sem GD)"
+            ylabel = "Potência Ativa Total da Subestação (MW)"
+            nome_arq = "sensibilidade_fd_subestacao_24h"
+
+        plt.title(titulo, fontsize=11, fontweight='bold')
+        plt.xlabel("Hora do Dia (h)", fontsize=10)
+        plt.ylabel(ylabel, fontsize=10)
+        plt.grid(True, linestyle=':', alpha=0.6)
+        plt.xticks(range(1, 25))
+        plt.axhline(0, color='#333333', linewidth=1.0, linestyle='--', alpha=0.45)
+        plt.legend(loc='upper left', fontsize=11, framealpha=0.92)
+        plt.tight_layout()
+
+        out_svg = config.obter_caminho_saida(config.pasta_graf_subestacao, nome_arq, "svg")
+        plt.savefig(out_svg, format='svg')
+        plt.close()
+        print(f"  [OK] Gráfico Sensibilidade FD ({escopo}) salvo: {config.relpath(out_svg)}")
+        return out_svg

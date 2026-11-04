@@ -7,10 +7,16 @@ from src.simulation.core.hooks.base import SimulationController
 
 class BESSRealTimeController(SimulationController):
     """
-    Controlador em Malha Fechada (Real-Time) para Baterias.
-    Lê o fluxo de potência do elemento monitorado e atua no BESS correspondente
-    para manter os limites de fluxo reverso e pico de carga, preservando 
-    os limites de SoC (10% a 90%) e forçando descarga noturna.
+    Controlador em Malha Fechada (Real-Time) para Sistemas de Armazenamento por Baterias (BESS).
+    
+    Convenção de Sinais no OpenDSS:
+    - Monitor (Terminal 1 de Transformador ou Linha):
+        * P > 0: Fluxo direto (da fonte/subestação em direção à carga).
+        * P < 0: Fluxo reverso (da geração distribuída em direção à barra/subestação).
+    - Atuação no elemento Storage:
+        * state=CHARGING (%Charge): BESS atua como carga ativa (+kW absorvido da rede para anular P < 0).
+        * state=DISCHARGING (%Discharge): BESS atua como gerador (-kW injetado na rede para aliviar P > 0).
+        * state=IDLING: BESS desconectado/flutuando sem troca líquida de potência ativa.
     """
     
     def __init__(self, regras_bess: Dict[str, Dict[str, Any]]) -> None:
@@ -60,7 +66,6 @@ class BESSRealTimeController(SimulationController):
             else:
                 powers = dss.CktElement.Powers()
                 num_phases = dss.CktElement.NumPhases()
-                num_phases = dss.CktElement.NumPhases()
                 p_atual = sum(powers[0:(num_phases*2):2]) if powers else 0.0
             
             float_hour = h + m / 60.0
@@ -70,29 +75,31 @@ class BESSRealTimeController(SimulationController):
             soc_atual = float(dss.Properties.Value("%stored"))
             
             # 3. Lógica de Atuação
-            if p_atual < lim_reverso and soc_atual < 90.0:
-                # O BESS carrega o máximo possível para garantir que estará cheio, 
-                # contanto que não crie um novo pico de demanda na rede
-                margem_ate_pico = lim_pico - p_atual
-                charge_kw = min(inversor_kw, margem_ate_pico)
+            if p_atual < lim_reverso and soc_atual < 98.0:
+                # Modulação proporcional contínua (Zero-Export / Reverse Flow Clipping):
+                # Absorve exatamente o excedente de potência reversa (|p_atual - lim_reverso|)
+                # para manter o fluxo no ativo monitorado nulo (~0 kW),
+                # evitando transformar o fluxo reverso em pico de consumo direto na subestação.
+                pot_reversa_kw = abs(p_atual - lim_reverso)
+                charge_kw = min(pot_reversa_kw, inversor_kw)
                 
-                pct_charge = (charge_kw / inversor_kw) * 100
+                pct_charge = (charge_kw / inversor_kw) * 100.0
                 pct_charge = max(0.0, min(pct_charge, 100.0))
                 
-                if pct_charge > 0:
-                    dss.Command(f"edit Storage.{nome_bess} state=CHARGING %Charge={pct_charge}")
+                if pct_charge > 0.0:
+                    dss.Command(f"edit Storage.{nome_bess} state=CHARGING %Charge={pct_charge:.2f}")
                 else:
                     dss.Command(f"edit Storage.{nome_bess} state=IDLING")
                 
             elif soc_atual > 10.0 and (p_atual > lim_pico or float_hour >= 18.5):
-                # Descarga proativa noturna tenta zerar a carga vista pelo monitor se h >= 18.5
-                alvo = lim_pico if float_hour < 18.5 else 0.0
-                excesso_kw = p_atual - alvo
+                # Descarga proativa noturna (Peak Shaving / Despacho na janela de ponta):
+                # Alivia o pico noturno sem forçar a rede para fluxo reverso noturno (reserva margem de 500 kW)
+                alvo = lim_pico if float_hour < 18.5 else 500.0
+                excesso_kw = max(0.0, p_atual - alvo)
                 
-                if excesso_kw > 0:
-                    pct_discharge = (excesso_kw / inversor_kw) * 100
-                    pct_discharge = min(pct_discharge, 100.0)
-                    dss.Command(f"edit Storage.{nome_bess} state=DISCHARGING %Discharge={pct_discharge}")
+                if excesso_kw > 0.0:
+                    pct_discharge = min((excesso_kw / inversor_kw) * 100.0, 100.0)
+                    dss.Command(f"edit Storage.{nome_bess} state=DISCHARGING %Discharge={pct_discharge:.2f}")
                 else:
                     dss.Command(f"edit Storage.{nome_bess} state=IDLING")
             else:

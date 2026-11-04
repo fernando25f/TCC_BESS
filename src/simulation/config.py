@@ -9,6 +9,7 @@ MINUTOS_DIA = 24 * 60
 ESCOPOS_VALIDOS = frozenset({"SUBESTACAO", "TRAFO_AT", "ALIMENTADOR"})
 ESCOPOS_SOBRECARGA_VALIDOS = frozenset({"AUTO", "SUBESTACAO", "TRAFO_AT", "ALIMENTADOR"})
 MODOS_SOBRECARGA_VALIDOS = frozenset({"MT_FEEDER", "BT_DISTRIBUTION"})
+ALOCACOES_BESS_VALIDAS = frozenset({"TRAFO_AT", "ALIMENTADOR", "TRAFOS_BT"})
 
 
 @lru_cache(maxsize=None)
@@ -39,12 +40,15 @@ class SimulationConfig:
     escopo: str = "SUBESTACAO"          # "SUBESTACAO", "TRAFO_AT" ou "ALIMENTADOR"
     alvo: Optional[str] = None         # Ex: "TR1" (para TRAFO_AT), "5001996" (para ALIMENTADOR), ou None (SE)
     
-    # Parâmetros BESS
+    # Módulo BESS (Armazenamento em Baterias)
     bess_ativo: bool = False
-    bess_posicionamento: str = "BASE_ALIMENTADOR" # "BASE_ALIMENTADOR" ou "TRAFOS_SOBRECARREGADOS"
+    bess_alocacao: str = "ALIMENTADOR"   # "TRAFO_AT", "ALIMENTADOR" ou "TRAFOS_BT"
+    bess_alvo: str = "AUTO"              # "AUTO" ou identificador ("TR1", "5001996", "untrmt_5271347")
+    bess_posicionamento: Optional[str] = None # Mantido para compatibilidade retroativa
 
     # Parâmetros de simulação
     fator_demanda: float = 0.11
+    gd_ativa: bool = True
     fator_gd: float = 1.0
     mes_solar: str = "Abril"
     tipo_curva_gd: str = "PicoUnitario"
@@ -138,9 +142,24 @@ class SimulationConfig:
 
     @property
     def meta_simulacao(self) -> str:
+        if not self.gd_ativa:
+            return f"FD = {self.fator_demanda*100:.0f}% | Sem GD"
         return f"FD = {self.fator_demanda*100:.0f}% | GD = x{self.fator_gd:.1f} ({self.mes_solar})"
 
     def _validar_e_normalizar_parametros(self) -> None:
+        if self.bess_ativo and not self.gd_ativa:
+            raise ConfigurationError(
+                "bess_ativo=True exige gd_ativa=True, pois o dimensionamento do BESS depende do cenário com GD."
+            )
+
+        # Compatibilidade retroativa para bess_posicionamento
+        if self.bess_posicionamento:
+            pos_up = self.bess_posicionamento.upper()
+            if pos_up == "BASE_ALIMENTADOR":
+                self.bess_alocacao = "ALIMENTADOR"
+            elif pos_up == "TRAFOS_SOBRECARREGADOS":
+                self.bess_alocacao = "TRAFOS_BT"
+
         if self.escopo.upper() not in ESCOPOS_VALIDOS:
             raise ConfigurationError(
                 f"Escopo '{self.escopo}' inválido. Use um de: {', '.join(sorted(ESCOPOS_VALIDOS))}."
@@ -152,6 +171,10 @@ class SimulationConfig:
         if self.modo_sobrecarga.upper() not in MODOS_SOBRECARGA_VALIDOS:
             raise ConfigurationError(
                 f"modo_sobrecarga '{self.modo_sobrecarga}' inválido. Use um de: {', '.join(sorted(MODOS_SOBRECARGA_VALIDOS))}."
+            )
+        if self.bess_alocacao.upper() not in ALOCACOES_BESS_VALIDAS:
+            raise ConfigurationError(
+                f"bess_alocacao '{self.bess_alocacao}' inválida. Use um de: {', '.join(sorted(ALOCACOES_BESS_VALIDAS))}."
             )
 
         # Loadshapes diários exigem passo que divida o dia inteiro, senão o último instante não fecha em 24:00

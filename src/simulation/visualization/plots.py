@@ -392,7 +392,7 @@ class Plotter:
             t_eixo = config.vetor_tempo_horas[:n_pts]
             pico_mw = res.p_max_se_kw / 1000.0
             cor = paleta_fd[idx % len(paleta_fd)]
-            legenda = f"{rotulo_fd} - Pico: {pico_mw:.2f} MWh"
+            legenda = f"{rotulo_fd} - Pico: {pico_mw:.2f} MW"
             plt.plot(
                 t_eixo,
                 curva_mw[:n_pts],

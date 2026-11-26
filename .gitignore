@@ -17,7 +17,7 @@ scratch/
 *.svg
 
 # Bancos de Dados Pesados e Exportações
-*.gdb/
+
 *.csv
 *.xlsx
 
@@ -34,4 +34,9 @@ scratch/
 .DS_Store
 Thumbs.db
 
-desktop.ini
+*.ini
+
+.agents/
+Escrita/
+apresentacao_tcc/
+skills-lock.json

@@ -24,18 +24,18 @@ def main():
     # - "TRAFO_AT"   : Simula 1 transformador AT isolado (ex: alvo="TR1", "TR2", "TR3", "TR4")
     # - "ALIMENTADOR": Simula 1 alimentador isolado (ex: alvo="5001996")
     config = SimulationConfig(
-        escopo = "SUBESTACAO", # "TRAFO_AT", "ALIMENTADOR", "SUBESTACAO", "AUTO"
-        alvo = "",    
+        escopo = "ALIMENTADOR", # "TRAFO_AT", "ALIMENTADOR", "SUBESTACAO", "AUTO"
+        alvo = "5008498",    
         controle_tap_ativo = False,
         gd_ativa = True,
         sobrecarga_solar_ativa = True,
         bess_ativo = True,
         escopo_sobrecarga="AUTO", # "TRAFO_AT", "ALIMENTADOR", "TRAFOS_BT", "AUTO"
-        modo_sobrecarga = "MT_FEEDER", #"MT_FEEDER", "BT_DISTRIBUTION"
-        bess_alocacao = "TRAFO_AT", # "TRAFO_AT", "ALIMENTADOR" ou "TRAFOS_BT"
-        bess_alvo = "AUTO",            # "AUTO" ou alvo específico (ex: "TR2", "5001996", "untrmt_5271347")
-        #alimentador_alvo = "5001996", 
-        fator_sobrecarga_alvo = 2,
+        modo_sobrecarga = "BT_DISTRIBUTION", #"MT_FEEDER", "BT_DISTRIBUTION"
+        bess_alocacao = "TRAFOS_BT", # "TRAFO_AT", "ALIMENTADOR" ou "TRAFOS_BT"
+        bess_alvo = "untrmt_5344231",            # "AUTO" ou alvo específico (ex: "TR2", "5001996", "untrmt_5271347")
+        alimentador_alvo = "5008498", 
+        fator_sobrecarga_alvo = 1.5,
         fator_demanda = 0.11
     )
     config.criar_pastas_saida()
